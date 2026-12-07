@@ -4,7 +4,7 @@
 dotxpm is a fork of **dotpm** (Obsidian project management: Table, Gantt, Kanban over Markdown notes), reshaped to feel like **Cadence**: one tab, a grouped left rail, card pages, in the vault's theme colours (Claude Warm). dotpm's logic is kept. On top sit **People** (clients, orgs, contacts) and meetings pulled from Google Calendar.
 
 ## Repos and locations
-- **Fork (the work):** `/Users/ilo/Core/obsidian-pm`, branch **`cadence-ux`**. `origin` is `ilo0x/obsidian-pm`, `upstream` is `dotpm/obsidian-pm`. `main` has `cadence-ux` merged in (PR #1).
+- **Fork (the work):** `/Users/ilo/Core/obsidian-pm`, branch **`main`**. `origin` is `ilo0x/obsidian-pm`, `upstream` is `dotpm/obsidian-pm` (fetch only; nothing goes upstream).
 - **Cadence (reference only):** `/Users/ilo/Core/obsidian-cadence`; its `styles.css` and `docs/screenshots/` are the visual target.
 - **Vault:** `/Users/ilo/Vaults/Kunstlijn`, the user's real vault, shared with Alexander. Plugin folder `.obsidian/plugins/dotxpm/`. The original dotpm (`project-manager`) is still installed; switch it off before enabling dotxpm (same notes, same API port).
 

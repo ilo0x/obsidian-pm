@@ -3,8 +3,7 @@
 # Enable with: git config core.hooksPath .githooks
 # Skip with: SKIP_SIMPLIFY=1 git push
 
-base=origin/cadence-ux
-git rev-parse -q --verify "$base" >/dev/null || base=origin/main
+base=origin/main
 head=$(git rev-parse HEAD)
 zero=0000000000000000000000000000000000000000
 pushes_head=
