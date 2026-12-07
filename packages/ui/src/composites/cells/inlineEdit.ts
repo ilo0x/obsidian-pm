@@ -3,7 +3,7 @@ import { safeAsync } from '#dom'
 export interface InlineEditOpts {
   container: HTMLElement
   display: HTMLElement
-  inputType: 'text' | 'date' | 'number'
+  inputType: 'text' | 'date' | 'number' | 'time'
   value: string
   onSave: (newValue: string) => Promise<void>
 }
@@ -13,7 +13,7 @@ export function makeInlineEdit(opts: InlineEditOpts): void {
   const input = container.createEl('input', { type: inputType, cls: 'pm-inline-edit', value })
   display.replaceWith(input)
   input.focus()
-  if (inputType !== 'date') input.select()
+  if (inputType === 'text' || inputType === 'number') input.select()
 
   let saved = false
   const save = safeAsync(async () => {
@@ -36,8 +36,11 @@ export function makeInlineEdit(opts: InlineEditOpts): void {
   let typed = false
   input.addEventListener('blur', save)
   input.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Enter') save()
-    else if (ev.key === 'Escape') cancel()
+    // Enter ends the edit; leaving the field saves it.
+    if (ev.key === 'Enter') {
+      ev.preventDefault()
+      input.blur()
+    } else if (ev.key === 'Escape') cancel()
     else typed = true
   })
 

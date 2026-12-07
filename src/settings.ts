@@ -20,7 +20,7 @@ import {
   importTaskNotesPalettes,
   isTaskNotesInstalled
 } from './integrations/tasknotes'
-import { renderPaletteFields, renderStatusDoneToggle } from './ui/PaletteListEditor'
+import { renderPaletteFields, renderStatusExtras } from './ui/PaletteListEditor'
 import { renderPersonPicker } from './ui/PersonPicker'
 import { generateToken } from './api/LocalApiServer'
 
@@ -56,6 +56,52 @@ export class PMSettingTab extends PluginSettingTab {
               placeholder: t('settings.projectsFolder.placeholder')
             }
           },
+          {
+            name: t('settings.dailyNotesFolder.name'),
+            desc: t('settings.dailyNotesFolder.desc'),
+            aliases: ['daily notes', 'journal', 'notes'],
+            control: { type: 'folder', key: 'dailyNotesFolder', defaultValue: 'Daily Notes' }
+          },
+          {
+            name: t('settings.dailyNoteTemplate.name'),
+            desc: t('settings.dailyNoteTemplate.desc'),
+            aliases: ['daily template'],
+            control: { type: 'text', key: 'dailyNoteTemplate', placeholder: 'Templates/Daily template.md' }
+          },
+          {
+            name: t('settings.contactsFolder.name'),
+            desc: t('settings.contactsFolder.desc'),
+            aliases: ['contacts', 'crm', 'prm', 'network'],
+            control: { type: 'folder', key: 'contactsFolder', defaultValue: 'Network base/Contacts' }
+          },
+          {
+            name: t('settings.clientsFolder.name'),
+            desc: t('settings.clientsFolder.desc'),
+            aliases: ['clients', 'schools', 'crm'],
+            control: { type: 'folder', key: 'clientsFolder', defaultValue: 'Sales' }
+          },
+          {
+            name: t('settings.clientTemplate.name'),
+            desc: t('settings.clientTemplate.desc'),
+            aliases: ['client template', 'pipeline'],
+            control: { type: 'text', key: 'clientTemplate', placeholder: 'Templates/Client pipeline.md' }
+          },
+          {
+            name: t('settings.followUpProject.name'),
+            desc: t('settings.followUpProject.desc'),
+            aliases: ['follow-up', 'opvolging'],
+            control: { type: 'text', key: 'followUpProject', placeholder: 'Sales/Sales.md' }
+          },
+          {
+            name: t('settings.calendarIcsUrl.name'),
+            desc: t('settings.calendarIcsUrl.desc'),
+            aliases: ['calendar', 'google', 'ical', 'agenda'],
+            control: {
+              type: 'text',
+              key: 'calendarIcsUrl',
+              placeholder: 'https://calendar.google.com/calendar/ical/…/basic.ics'
+            }
+          },
           this.excludedFoldersPage(),
           {
             name: t('settings.projectSurface.name'),
@@ -85,11 +131,6 @@ export class PMSettingTab extends PluginSettingTab {
               key: 'taskEditorSurface',
               options: { modal: t('settings.taskEditorSurface.modal'), tab: t('settings.taskEditorSurface.tab') }
             }
-          },
-          {
-            name: t('settings.saveTaskOnClose.name'),
-            desc: t('settings.saveTaskOnClose.desc'),
-            control: { type: 'toggle', key: 'saveTaskOnClose' }
           },
           {
             name: t('settings.saveShortcut.name'),
@@ -370,7 +411,7 @@ export class PMSettingTab extends PluginSettingTab {
             render: (setting: Setting) => {
               setting.setClass('pm-palette-row')
               renderPaletteFields(setting.controlEl, status, () => this.persist())
-              renderStatusDoneToggle(setting.controlEl, status, () => this.persist())
+              renderStatusExtras(setting.controlEl, status, () => this.persist())
             }
           })),
           onReorder: (from, to) => this.reorder(statuses, from, to),

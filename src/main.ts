@@ -44,6 +44,8 @@ import { ProjectEditView, PM_PROJECT_EDIT_VIEW_TYPE } from './views/ProjectEditV
 import { DashboardView, PM_DASHBOARD_VIEW_TYPE } from './views/DashboardView'
 import { TaskView, PM_TASK_VIEW_TYPE } from './views/TaskView'
 import { RELEASES, ReleaseNotesView, PM_RELEASE_NOTES_VIEW_TYPE } from './views/ReleaseNotesView'
+import { CadenceShellView, PM_SHELL_VIEW_TYPE } from './views/shell/CadenceShellView'
+import { sectionWindow } from './views/shell/sectionWindow'
 import { registerStyleguide } from './views/styleguide/StyleguideView'
 import { PMViewRouter } from './views/PMViewRouter'
 import {
@@ -62,6 +64,8 @@ import { IdRepair } from './components/IdRepair'
 import { migrateBoardCardConfig, migrateProjects, migrateProjectLayout, migrateTaskRefs } from './migration'
 import { LocalApi } from './api/LocalApi'
 import { exportViewAsHtml } from './export/exportView'
+import { PeopleIndex } from './people/PeopleIndex'
+import { CalendarPull } from './people/calendarSync'
 import { generateToken, LocalApiServer } from './api/LocalApiServer'
 
 export default class PMPlugin extends Plugin {
@@ -72,6 +76,9 @@ export default class PMPlugin extends Plugin {
   autoArchiver!: AutoArchiver
   idRepair!: IdRepair
   router!: PMViewRouter
+  /** Clients and contacts, for the People pages. */
+  people!: PeopleIndex
+  calendar!: CalendarPull
   localApi!: LocalApiServer
   /** Leaves sent to the markdown editor for a note, which the swap leaves alone while they show it. */
   private markdownEscapes = new WeakMap<WorkspaceLeaf, string>()
@@ -110,6 +117,7 @@ export default class PMPlugin extends Plugin {
     // the index has caught up. Everything in it is safe to repeat.
     this.index.register(this, () => {
       void this.startupSweep()
+      this.calendar.settled()
     })
     this.store = new ProjectStore(this.app, () => this.settings, this.index)
     this.store.registerVaultSync(this)
@@ -117,6 +125,9 @@ export default class PMPlugin extends Plugin {
     this.autoArchiver = new AutoArchiver(this)
     this.idRepair = new IdRepair(this)
     this.router = new PMViewRouter(this)
+    this.people = new PeopleIndex(this.app, this.index, () => this.settings)
+    this.people.register(this)
+    this.calendar = new CalendarPull(this)
     const api = new LocalApi(this)
     this.register(api.attach())
     this.localApi = new LocalApiServer(
@@ -133,6 +144,8 @@ export default class PMPlugin extends Plugin {
     this.registerView(PM_DASHBOARD_VIEW_TYPE, (leaf) => new DashboardView(leaf, this))
     this.registerView(PM_TASK_VIEW_TYPE, (leaf) => new TaskView(leaf, this))
     this.registerView(PM_RELEASE_NOTES_VIEW_TYPE, (leaf) => new ReleaseNotesView(leaf, this))
+    this.registerEditorExtension(sectionWindow)
+    this.registerView(PM_SHELL_VIEW_TYPE, (leaf) => new CadenceShellView(leaf, this))
     this.registerNoteSwap()
     if (__STYLEGUIDE__) registerStyleguide(this)
 
@@ -141,12 +154,31 @@ export default class PMPlugin extends Plugin {
         await this.openReleaseNotesAfterUpdate()
         this.index.build()
         await this.startupSweep()
+        this.calendar.start()
         await this.syncLocalApi()
       })
     )
 
     this.addRibbonIcon('chart-gantt', t('ribbon.openProjects'), async () => {
       await this.router.openDashboard()
+    })
+
+    this.addRibbonIcon('layout-dashboard', t('ribbon.openWorkspace'), async () => {
+      await this.openWorkspace()
+    })
+
+    this.addCommand({
+      id: 'sync-calendar',
+      name: t('commands.syncCalendar'),
+      callback: safeAsync(() => this.calendar.run(true))
+    })
+
+    this.addCommand({
+      id: 'open-workspace',
+      name: t('commands.openWorkspace'),
+      callback: () => {
+        void this.openWorkspace()
+      }
     })
 
     this.addCommand({
@@ -365,6 +397,19 @@ export default class PMPlugin extends Plugin {
   }
 
   /** Records the running version, and after an update opens the notes for every release since the last run. */
+  /** Focuses the workspace tab if one is open, otherwise opens it. */
+  async openWorkspace(): Promise<void> {
+    const { workspace } = this.app
+    const existing = workspace.getLeavesOfType(PM_SHELL_VIEW_TYPE)[0]
+    if (existing) {
+      await workspace.revealLeaf(existing)
+      return
+    }
+    const leaf = workspace.getLeaf('tab')
+    await leaf.setViewState({ type: PM_SHELL_VIEW_TYPE, state: { page: 'home' } })
+    await workspace.revealLeaf(leaf)
+  }
+
   private async openReleaseNotesAfterUpdate(): Promise<void> {
     const previous = this.settings.lastSeenVersion
     const current = this.manifest.version
@@ -691,6 +736,9 @@ export default class PMPlugin extends Plugin {
       for (const leaf of this.app.workspace.getLeavesOfType(PM_DASHBOARD_VIEW_TYPE)) {
         if (leaf.view instanceof DashboardView) leaf.view.render()
       }
+      for (const leaf of this.app.workspace.getLeavesOfType(PM_SHELL_VIEW_TYPE)) {
+        if (leaf.view instanceof CadenceShellView) leaf.view.redraw()
+      }
     }, 0)
   }
 
@@ -698,7 +746,7 @@ export default class PMPlugin extends Plugin {
    * Offers every project in the vault, loading only the one chosen. `autoSelectSingle`
    * skips a picker that would have exactly one entry.
    */
-  private pickProject(onChoose: (project: Project) => void, autoSelectSingle: boolean): void {
+  pickProject(onChoose: (project: Project) => void, autoSelectSingle: boolean): void {
     const refs = this.index.projectRefs()
     if (!refs.length) {
       this.showNotice(this.index.ready ? t('picker.noProjects') : t('picker.indexing'))

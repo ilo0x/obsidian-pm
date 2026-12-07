@@ -1,12 +1,15 @@
 import { type ProjectListField, t, tn } from '@dotpm/core'
 import { AvatarStack, type AvatarPerson } from '#primitives/AvatarStack'
 import { Chip } from '#primitives/Chip'
+import { ChipButton } from '#primitives/ChipButton'
 import { CollapseToggle } from '#primitives/CollapseToggle'
 import { IconButton } from '#primitives/IconButton'
 import { ProgressBar } from '#primitives/ProgressBar'
+import { bindOpen } from '../dom'
 import { renderDueChip, type DueUrgency } from './dueChip'
 import { renderGlyph } from './properties'
 import { renderTreeGuides } from './treeGuides'
+import { makeInlineEdit } from './cells/inlineEdit'
 
 export interface ProjectRowProps {
   title: string
@@ -32,11 +35,19 @@ export interface ProjectRowProps {
   /** Leave it out while the list can't collapse, such as during a search: the row then has no toggle. */
   onToggleCollapsed?: () => void
   onClick: () => void
+  /** Middle click on the row. */
+  onMiddleClick?: () => void
+  /** Shows an Overview button on hover, left of the progress bar, or before the actions when that column is off. */
+  onOpenOverview?: (inTab: boolean) => void
   onContextMenu: (e: MouseEvent) => void
   onActions: (e: MouseEvent) => void
+  /** Shows a pencil beside the name on hover, which edits the name in place. */
+  onRename?: (title: string) => Promise<void>
+  /** Shows a + beside the name on hover, for a new sub-project of this one. */
+  onAddChild?: () => void
 }
 
-const ROW_IGNORE_SELECTOR = 'button, .pm-chip--interactive, .pm-icon-btn, .pm-collapse-toggle'
+const ROW_IGNORE_SELECTOR = 'button, .pm-chip--interactive, .pm-icon-btn, .pm-collapse-toggle, .pm-inline-edit'
 
 export class ProjectRow {
   el: HTMLTableRowElement
@@ -60,32 +71,75 @@ export class ProjectRow {
     renderTreeGuides(title, props.treeGuides, props.isLastChild)
     const inner = title.createDiv('pm-table-title-inner')
     renderGlyph(inner.createSpan({ cls: 'pm-project-row-icon' }), { icon: props.icon, color: props.color })
-    inner.createSpan({ text: props.title, cls: 'pm-task-title-text' })
+    const name = inner.createSpan({ text: props.title, cls: 'pm-task-title-text' })
+    const { onRename } = props
+    if (onRename) {
+      new IconButton(inner)
+        .setIcon('pencil')
+        .setTooltip(t('projectRow.rename'))
+        .setRevealOnHover(true)
+        .onClick((e) => {
+          e.stopPropagation()
+          makeInlineEdit({
+            container: inner,
+            display: name,
+            inputType: 'text',
+            value: props.title,
+            onSave: async (title) => {
+              if (title) await onRename(title)
+              else name.setText(props.title)
+            }
+          })
+        })
+    }
+    const { onAddChild } = props
+    if (onAddChild) {
+      new IconButton(inner)
+        .setIcon('plus')
+        .setTooltip(t('projectRow.addSubProject'))
+        .setRevealOnHover(true)
+        .onClick((e) => {
+          e.stopPropagation()
+          onAddChild()
+        })
+    }
     if (props.archived) new Chip(inner).setLabel(t('common.archived')).setVariant('outline').setSize('sm')
 
     for (const field of props.fields) renderCell(this.el.createEl('td', { cls: 'pm-table-cell' }), field, props)
 
     const actions = this.el.createEl('td', { cls: 'pm-table-cell pm-table-cell-actions' })
+    if (!props.fields.includes('progress')) renderOverviewButton(actions, props)
     new IconButton(actions)
       .setIcon('more-horizontal')
       .setTooltip(t('cell.projectActions'))
       .setRevealOnHover(true)
       .onClick((e) => props.onActions(e))
 
-    this.el.addEventListener('click', (e) => {
-      const target = e.target as HTMLElement
-      if (target.closest(ROW_IGNORE_SELECTOR)) return
-      props.onClick()
-    })
+    bindOpen(this.el, (inTab) => (inTab ? props.onMiddleClick?.() : props.onClick()), ROW_IGNORE_SELECTOR)
     this.el.addEventListener('contextmenu', (e) => props.onContextMenu(e))
   }
+}
+
+/** The progress cell's row: the hover-only Overview button, then the bar. */
+function renderProgressSlot(cell: HTMLElement, props: ProjectRowProps): HTMLElement {
+  const slot = cell.createDiv('pm-project-progress')
+  renderOverviewButton(slot, props)
+  return slot
+}
+
+function renderOverviewButton(parent: HTMLElement, props: ProjectRowProps): void {
+  const { onOpenOverview } = props
+  if (!onOpenOverview) return
+  const button = new ChipButton(parent).setLabel(t('projectRow.overview'))
+  button.el.addClass('pm-project-overview-btn')
+  bindOpen(button.el, onOpenOverview)
 }
 
 function renderCell(cell: HTMLElement, field: ProjectListField, props: ProjectRowProps): void {
   switch (field) {
     case 'progress':
       cell.addClass('pm-table-cell-progress')
-      new ProgressBar(cell)
+      new ProgressBar(renderProgressSlot(cell, props))
         .setSize('sm')
         .setValue(props.tasksTotal ? (props.tasksDone / props.tasksTotal) * 100 : 0)
         .setColor(props.color)
