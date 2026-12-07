@@ -666,7 +666,6 @@
   "projectFilter.noTags": "Add a tags property to a project note to filter by it.",
   "projectFilter.notStarted": "Not started",
   "projectRow.addSubProject": "Add a sub-project",
-  "projectRow.dropTopLevel": "Drop here to make it a top-level project",
   "projectRow.overdue.one": "{count} overdue",
   "projectRow.overdue.other": "{count} overdue",
   "projectRow.overview": "Overview",

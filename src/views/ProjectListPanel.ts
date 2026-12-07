@@ -461,7 +461,8 @@ export class ProjectListPanel {
       openProject: (path, inTab) => this.opts.openProject(path, inTab),
       openOverview: (path, inTab) =>
         this.opts.openOverview?.(path, inTab) ?? this.plugin.router.openProjectOverview(path),
-      redraw: () => this.renderList()
+      redraw: () => this.renderList(),
+      manualOrder: !this.state.sort.length
     }
     renderProjectTable(ctx, groups, this.state.group, this.collapsedGroups)
   }

@@ -6,7 +6,7 @@ dotxpm is Ilo's fork of dotpm. Read `HANDOFF.md` for the architecture, decisions
 
 - The working branch is **`cadence-ux`**. Only Ilo pushes to `main` or `cadence-ux`.
 - Everyone else (Alexander) works on their own branch (`alex/<topic>`) and opens a PR into `cadence-ux` on `ilo0x/obsidian-pm`. Always pass `--repo ilo0x/obsidian-pm --base cadence-ux` to `gh pr create`; otherwise gh can pick the `upstream` repo (dotpm).
-- Before a commit: `pnpm check` and `pnpm test` pass (the known snapshot date failure in `HANDOFF.md` is allowed).
+- Before a commit: `pnpm check` and `pnpm test` pass.
 
 ## Pre-push hook
 

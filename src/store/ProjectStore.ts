@@ -1048,6 +1048,23 @@ export class ProjectStore implements TaskSource {
     if (live) live.parentPath = parentPath
   }
 
+  /** `order` belongs to no project field, so it is written straight into the frontmatter, after any save queued for the note. */
+  async setProjectOrders(orders: ReadonlyMap<string, number | null>): Promise<void> {
+    await Promise.all(
+      [...orders].map(([path, order]) =>
+        this.queue(path, async () => {
+          const file = this.app.vault.getAbstractFileByPath(path)
+          if (!(file instanceof TFile)) return
+          this.markSelfWrite(path)
+          await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
+            if (order === null) delete fm.order
+            else fm.order = order
+          })
+        })
+      )
+    )
+  }
+
   /**
    * Writes the reference fields of the named notes, and nothing else: a note keeps its
    * name, its body and every other property. A note whose references already say what

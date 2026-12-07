@@ -47,6 +47,8 @@ export interface TaskSource {
   moveProjectIntoOwnFolder(projectPath: string): Promise<string | null>
   /** Writes a sub-project's `parent` link again, for when the parent note moved. */
   repointProjectParent(childPath: string, parentPath: string): Promise<void>
+  /** Writes each note's `order`, its place among its sibling projects; null takes it out. */
+  setProjectOrders(orders: ReadonlyMap<string, number | null>): Promise<void>
   /** Writes the reference fields of the named notes in place, leaving name and body alone. */
   normalizeTaskRefs(project: Project, taskIds: string[], includeProjectNote: boolean): Promise<void>
   saveProject(project: Project): Promise<void>

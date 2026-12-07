@@ -169,3 +169,52 @@ export function arrangeProjects(
 export function tidyProjectFields(fields: readonly ProjectListField[] | undefined): ProjectListField[] | undefined {
   return !fields || sameValue(fields, PROJECT_LIST_FIELDS) ? undefined : [...fields]
 }
+
+/** A project's place among its siblings, as its note's `order` sets it. */
+export interface ProjectPlace {
+  path: string
+  title: string
+  order?: number
+}
+
+/** Sibling projects in tree order: numbered ones by `order`, then the rest; title breaks ties. */
+export function compareProjectPlaces(
+  a: Omit<ProjectPlace, 'path'>,
+  b: Omit<ProjectPlace, 'path'>,
+  locale?: string
+): number {
+  const byOrder = (a.order ?? Infinity) - (b.order ?? Infinity)
+  return (Number.isNaN(byOrder) ? 0 : byOrder) || a.title.localeCompare(b.title, locale)
+}
+
+const ORDER_STEP = 10
+
+/**
+ * The `order` values to write so `moving` lands at `at` among `siblings`: the level it
+ * goes to, in tree order, without it. Only the moved project is written when the numbers
+ * around the spot leave room; otherwise the level is numbered again in steps of ten.
+ */
+export function placementOrders(siblings: readonly ProjectPlace[], moving: string, at: number): Map<string, number> {
+  const prev = siblings[at - 1]
+  const next = siblings[at]
+  // Projects without a number sort after every numbered one, so a spot right after one
+  // of them can only be reached by numbering the level.
+  if (!prev || prev.order !== undefined) {
+    const lo = prev?.order
+    const hi = next?.order
+    let own: number | undefined
+    if (lo === undefined) own = hi === undefined ? ORDER_STEP : hi - ORDER_STEP
+    else if (hi === undefined) own = lo + ORDER_STEP
+    else if (hi - lo > 1) own = Math.floor((lo + hi) / 2)
+    if (own !== undefined) return new Map([[moving, own]])
+  }
+  const level = siblings.map((place) => place.path)
+  level.splice(at, 0, moving)
+  const current = new Map(siblings.map((place) => [place.path, place.order]))
+  const writes = new Map<string, number>()
+  level.forEach((path, i) => {
+    const order = (i + 1) * ORDER_STEP
+    if (path === moving || current.get(path) !== order) writes.set(path, order)
+  })
+  return writes
+}

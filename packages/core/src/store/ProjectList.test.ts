@@ -2,11 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { makeDefaultProjectList, type ProjectListState } from '../types'
 import {
   arrangeProjects,
+  compareProjectPlaces,
   countProjectFilters,
+  placementOrders,
   projectProgress,
   projectTagCounts,
   tidyProjectFields,
-  type ProjectListItem
+  type ProjectListItem,
+  type ProjectPlace
 } from './ProjectList'
 
 function item(title: string, overrides: Partial<ProjectListItem> = {}): ProjectListItem {
@@ -133,5 +136,54 @@ describe('tidyProjectFields', () => {
     expect(tidyProjectFields(['due', 'progress', 'tasks', 'members'])).toEqual(['due', 'progress', 'tasks', 'members'])
     expect(tidyProjectFields(['progress', 'due'])).toEqual(['progress', 'due'])
     expect(tidyProjectFields([])).toEqual([])
+  })
+})
+
+describe('compareProjectPlaces', () => {
+  it('puts numbered projects first, by number, then the rest by title', () => {
+    const places = [{ title: 'b' }, { title: 'z', order: 20 }, { title: 'a' }, { title: 'y', order: 10 }]
+    expect(places.sort(compareProjectPlaces).map((p) => p.title)).toEqual(['y', 'z', 'a', 'b'])
+  })
+})
+
+describe('placementOrders', () => {
+  const place = (title: string, order?: number): ProjectPlace => ({ path: title, title, order })
+
+  it('writes only the moved project when the numbers leave room', () => {
+    const level = [place('a', 10), place('b', 20)]
+    expect(placementOrders(level, 'm', 1)).toEqual(new Map([['m', 15]]))
+    expect(placementOrders(level, 'm', 0)).toEqual(new Map([['m', 0]]))
+    expect(placementOrders(level, 'm', 2)).toEqual(new Map([['m', 30]]))
+  })
+
+  it('goes after the last numbered project without numbering the rest', () => {
+    expect(placementOrders([place('a', 10), place('b')], 'm', 1)).toEqual(new Map([['m', 20]]))
+  })
+
+  it('numbers the level when the spot follows an unnumbered project', () => {
+    const level = [place('a'), place('b'), place('c')]
+    expect(placementOrders(level, 'm', 2)).toEqual(
+      new Map([
+        ['a', 10],
+        ['b', 20],
+        ['m', 30],
+        ['c', 40]
+      ])
+    )
+  })
+
+  it('numbers the level when there is no room, leaving numbers that already fit', () => {
+    const level = [place('a', 10), place('b', 11), place('c', 30)]
+    expect(placementOrders(level, 'm', 1)).toEqual(
+      new Map([
+        ['b', 30],
+        ['m', 20],
+        ['c', 40]
+      ])
+    )
+  })
+
+  it('needs no neighbours on an empty level', () => {
+    expect(placementOrders([], 'm', 0)).toEqual(new Map([['m', 10]]))
   })
 })

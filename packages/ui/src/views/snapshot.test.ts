@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_PRIORITIES,
   DEFAULT_STATUSES,
+  formatDateLong,
   makeDefaultFilter,
   makeDefaultGroup,
   makeTask,
@@ -128,7 +129,9 @@ describe('snapshot table', () => {
     const host = document.body.createDiv()
     renderSnapshotTable(host, view)
     const cells = Array.from(host.querySelectorAll('tr[data-task-id="a"] td')).map((td) => td.textContent?.trim())
-    expect(cells).toContain('Jan 20, 30')
+    // The year's form follows the runtime's locale data: "Jan 20, 30" or "Jan 20, ’30".
+    expect(cells).toContain(formatDateLong('2030-01-20'))
+    expect(formatDateLong('2030-01-20')).toMatch(/^Jan 20, /)
     expect(cells).not.toContain('2030-01-20')
   })
 

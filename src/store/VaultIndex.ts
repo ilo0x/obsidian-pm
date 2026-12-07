@@ -12,6 +12,7 @@ import {
   stringList,
   dedupePeople,
   locale,
+  compareProjectPlaces,
   DEFAULT_PROJECT_COLOR,
   asTaskType,
   hydrateStatusList,
@@ -38,6 +39,8 @@ export interface ProjectRef {
   parentPath: string | undefined
   /** The flag the note carries itself. A sub-project inherits its parent's; use `isArchived`. */
   archived: boolean
+  /** Its place among its sibling projects, from the note's `order`. Unset sorts after the numbered ones. */
+  order?: number
   /** The statuses the project's own palette defines. Null inherits the global palette. */
   ownStatuses: StatusConfig[] | null
   /** Days before a completed task is archived. Null inherits the global setting. */
@@ -210,10 +213,12 @@ export class VaultIndex {
       .sort((a, b) => a.title.localeCompare(b.title, locale()))
   }
 
-  /** Projects with no parent, plus any whose parent link is broken or circular. */
+  /** Projects with no parent, plus any whose parent link is broken or circular, in tree order. */
   rootRefs(includeArchived = false): ProjectRef[] {
     const parents = this.tree().parents
-    return this.projectRefs(includeArchived).filter((ref) => !parents.get(ref.path))
+    return this.projectRefs(includeArchived)
+      .filter((ref) => !parents.get(ref.path))
+      .sort((a, b) => compareProjectPlaces(a, b, locale()))
   }
 
   childRefs(path: string, includeArchived = false): ProjectRef[] {
@@ -224,7 +229,7 @@ export class VaultIndex {
       .filter((child) => includeArchived || !archived.has(child))
       .map((child) => this.projects.get(child))
       .filter((ref): ref is ProjectRef => ref !== undefined)
-      .sort((a, b) => a.title.localeCompare(b.title, locale()))
+      .sort((a, b) => compareProjectPlaces(a, b, locale()))
   }
 
   /** Archived on its own note or through any ancestor. */
@@ -497,6 +502,8 @@ export class VaultIndex {
       customFields: customFieldList(frontmatter.customFields),
       parentPath: resolveVaultLink(this.app, frontmatter.parent, path),
       archived: frontmatter.archived === true,
+      order:
+        typeof frontmatter.order === 'number' && Number.isFinite(frontmatter.order) ? frontmatter.order : undefined,
       ownStatuses: own,
       autoArchiveDays: ownAutoArchiveDays(frontmatter)
     }

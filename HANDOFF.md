@@ -12,6 +12,7 @@ dotxpm is a fork of **dotpm** (Obsidian project management: Table, Gantt, Kanban
 - **pnpm workspace:** `@dotpm/core` (model, YAML, scheduler, i18n), `@dotpm/api` (local HTTP/MCP), `@dotpm/ui` (DOM components), `@dotpm/viewer` (HTML export). Plain DOM, no framework.
 - **dotpm data:** `src/store/` has `ProjectStore` and `VaultIndex`; `ScopeSpec` picks what a view shows. Saves keep frontmatter keys dotpm doesn't own.
 - **Shell:** `src/views/shell/CadenceShellView.ts`, pages in `src/views/shell/pages/`. `go(page, { scope, mode, target, filter })` moves and pushes Back. Left click opens in the shell, middle click in a new tab. The Work page hosts dotpm's `ProjectView` on a detached leaf. Styles in `shell.css`/`people.css`, classes `pmc-`, theme variables only.
+- **Project order:** a note's `order` sets its place among siblings; unnumbered follow A–Z. Drag: a row's top or bottom quarter drops above or below, the middle inside (whole row while sorted). `placementOrders` renumbers a level only when needed.
 - **Work rail:** Projects, Meetings (the Work page with `MEETINGS_FILTER`: type meeting plus each match's parents and children), Calendar (month grid of meetings and milestones; a click opens the editor under the grid).
 - **Filtered pages:** a `ProjectView` opened with a start filter keeps its own filter and grouping (saved by the shell via `startPage`/`pageChanged`), never the scope's.
 - **Opening tasks:** the shell is a `TaskPageHost`, handed to what it hosts (`ProjectViewHost`, table/board/timeline contexts, `TaskEditorHost.pages`) and passed to `openTaskModal`/`openTaskByPath` as `host`. No host: modal or tab per settings.
@@ -39,18 +40,17 @@ dotxpm is a fork of **dotpm** (Obsidian project management: Table, Gantt, Kanban
 - **Device settings stay out of data.json** (shared through git): the calendar address and collapsed states live in local storage (`src/deviceSettings.ts`).
 
 ## Next steps
-1. **Test in Obsidian.** Not yet confirmed there: Projects-page drag to reparent, pencil rename and + sub-project; renaming a project that has sub-projects; status roles; Meetings filter and grouping; autosave; the calendar pull and Calendar page; tasks opening from hosted views. Also the detached-leaf editors (undocumented `WorkspaceLeaf` constructor): focus, height, teardown, properties staying hidden.
-2. **People, phase 3:** see `build.md` (Home cards, pipeline board, phase checklists, intro chain, polish). `build.md` is temporary; prune what gets built.
-3. **Pipeline wording:** after swapping phases 2 and 3, the template's table (meeting numbers, timing) and the Pilot-akkoord "Wanneer" line no longer fit the order. The user decides the wording; it's copied in `Sales.md` and each client note.
+1. **Test in Obsidian.** Unconfirmed: Projects-page drag (above, below, inside), pencil rename and + sub-project; renaming a project that has sub-projects; status roles; Meetings filter and grouping; autosave; the calendar pull and Calendar page; tasks opening from hosted views. Also the detached-leaf editors (undocumented `WorkspaceLeaf` constructor): focus, height, teardown, properties staying hidden.
+2. **People, phase 3:** see `build.md` (temporary; prune what gets built).
+3. **Pipeline wording:** since phases 2 and 3 swapped, the template's table and the Pilot-akkoord "Wanneer" line don't fit. The user decides; it's copied in `Sales.md` and each client note.
 4. **Task pages:** the Table, Timeline and Board still look like dotpm.
-5. **Home page:** task ticking, week view, recent activity, milestones.
-6. **Phone layout and dark mode:** untested.
-7. **Project edit view and the hosted view's tab menu** still open tabs. Decide whether to fold them into the shell.
-8. **Branding:** README, changelog and author still say dotpm. Keep the license.
+5. **Home page:** task ticking, week view, activity, milestones.
+6. **Phone layout, dark mode:** untested.
+7. **Project edit view and the hosted view's tab menu** still open tabs; fold into the shell?
+8. **Branding:** README, changelog, author still say dotpm. Keep the license.
 
 ## Status
-- **Passing:** type check, lint, format, build. 822 tests pass.
-- **Known test failure:** `packages/ui/src/views/snapshot.test.ts` (date format), also on a clean checkout.
+- **Passing:** type check, lint, format, build. All 829 tests pass.
 - **Untested in Obsidian:** see Next steps 1.
 
 ## Commands
