@@ -1,5 +1,5 @@
-import { daysBetween } from '../store/Scheduler'
-import { ALL_PHASES, PHASE_LOST, PHASE_ON_HOLD, PHASES } from './fields'
+import { addDays, daysBetween } from '../store/Scheduler'
+import { ALL_PHASES, FOLLOW_UP_KEY, PHASE_LOST, PHASE_ON_HOLD, PHASES } from './fields'
 
 export type Frontmatter = Record<string, unknown>
 
@@ -69,9 +69,31 @@ export function nameKey(name: string): string {
     .trim()
 }
 
+/**
+ * Tells whether a text, such as an event's title, names something by a `nameKey`: as whole
+ * words, so "Eeklo" is not found in "Eeklose" and "Jan" not in "Janssens". The text is
+ * normalised once, for any number of keys.
+ */
+export function nameMatcher(text: string): (key: string) => boolean {
+  const words = ` ${nameKey(text)} `
+  return (key) => !!key && words.includes(` ${key} `)
+}
+
 /** A contact with no touch for this many days has gone cold. */
 export const COLD_AFTER_DAYS = 21
 
 export function isCold(lastContact: string, todayIso: string): boolean {
   return !!lastContact && daysBetween(lastContact, todayIso) > COLD_AFTER_DAYS
+}
+
+/**
+ * When a contact's follow-up timer runs out: the last contact plus the timer's days, or the
+ * first contact when there is no contact yet. '' when there is neither, so it has run out
+ * already; null with no timer.
+ */
+export function followUpDate(fm: Frontmatter, lastContact: string): string | null {
+  const days = Number(asText(fm[FOLLOW_UP_KEY]))
+  if (!(days > 0)) return null
+  const since = lastContact || asDate(fm.eerste_contact)
+  return since ? addDays(since, days) : ''
 }

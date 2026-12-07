@@ -141,17 +141,14 @@ export function renderActivity(
   const items: Row[] = []
   for (const task of source.tasks) {
     const open = (inTab: boolean): void => actions.openTask(task.path, inTab)
-    if (task.happened) {
-      items.push({ date: task.date, icon: 'calendar-days', title: task.title, meta: t('people.kind.meeting'), open })
-    } else if (!task.meeting && task.done && task.completed) {
-      items.push({
-        date: task.completed,
-        icon: 'circle-check-big',
-        title: task.title,
-        meta: t('people.kind.done'),
-        open
-      })
-    }
+    if (!task.touched) continue
+    items.push({
+      date: task.touched,
+      icon: task.meeting ? 'calendar-days' : 'circle-check-big',
+      title: task.title,
+      meta: t(task.meeting ? 'people.kind.meeting' : 'people.kind.done'),
+      open
+    })
   }
   for (const mention of source.mentions) {
     if (mention.date > now) continue

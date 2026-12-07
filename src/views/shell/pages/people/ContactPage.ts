@@ -1,6 +1,6 @@
 import { setIcon } from 'obsidian'
 import { asText, CONTACT_FIELD_GROUPS, t } from '@dotpm/core'
-import { reachHref, renderFieldGroups } from '../../../../people/fieldControls'
+import { reachHref } from '../../../../people/fieldControls'
 import {
   AddToMeetingModal,
   FollowUpModal,
@@ -8,9 +8,8 @@ import {
   MeetingModal,
   type PersonTarget
 } from '../../../../people/PeopleModals'
-import { card } from '../shared'
 import { renderActivity, renderUpcoming } from './activityCards'
-import { detailLayout, drawAndFollow, type PeopleContext, roleAndOrg } from './common'
+import { detailLayout, drawAndFollow, entryTitle, type PeopleContext, renderDetails, roleAndOrg } from './common'
 
 /**
  * One contact: how to reach them, where they work, what is planned with them and what
@@ -61,7 +60,7 @@ export function renderContactPage(parent: HTMLElement, ctx: PeopleContext, path:
   drawAndFollow(ctx, body, () => {
     const contact = plugin.people.contact(path)
     if (!contact) return
-    title.setText(contact.name)
+    entryTitle(title, contact)
     subtitle.empty()
     roleAndOrg(subtitle, contact, actions)
 
@@ -87,6 +86,6 @@ export function renderContactPage(parent: HTMLElement, ctx: PeopleContext, path:
       ctx.alive,
       contact.clientPath ?? contact.orgPath
     )
-    renderFieldGroups(card(detailsSlot, t('people.details')), plugin, path, contact.fm, CONTACT_FIELD_GROUPS)
+    renderDetails(detailsSlot, plugin, contact, CONTACT_FIELD_GROUPS)
   })
 }

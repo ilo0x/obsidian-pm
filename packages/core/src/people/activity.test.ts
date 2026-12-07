@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addLogLine, formatLogLine, latestDate, parseLog } from './activity'
+import { addLogLine, formatLogLine, latestDate, newestLogDate, parseLog } from './activity'
 
 const line = formatLogLine({
   date: '2026-12-06',
@@ -56,5 +56,16 @@ describe('contact log', () => {
   it('finds the newest date', () => {
     expect(latestDate(['2026-01-02', '', '2026-03-01'])).toBe('2026-03-01')
     expect(latestDate([])).toBe('')
+  })
+
+  it('finds the newest logged touch', () => {
+    const body = [
+      '## Contactgeschiedenis',
+      '',
+      '- 2026-11-02 · Ilo · Telefoon · a',
+      '- 2026-12-01 · Ilo · Live · b'
+    ].join('\n')
+    expect(newestLogDate(body)).toBe('2026-12-01')
+    expect(newestLogDate('no log')).toBe('')
   })
 })

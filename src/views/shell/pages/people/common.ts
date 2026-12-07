@@ -5,6 +5,7 @@ import {
   asText,
   daysBetween,
   displayName,
+  type FieldGroup,
   type Frontmatter,
   formatDateShort,
   isCold,
@@ -15,9 +16,10 @@ import {
   t,
   today
 } from '@dotpm/core'
-import { Avatar, bindOpen, safeAsync, SearchBox } from '@dotpm/ui'
+import { Avatar, bindOpen, Chip, safeAsync, SearchBox } from '@dotpm/ui'
 import { promptText } from '#ui/ModalFactory'
-import type { ContactEntry } from '../../../../people/PeopleIndex'
+import { renderFieldGroups } from '../../../../people/fieldControls'
+import type { ContactEntry, FollowUpState } from '../../../../people/PeopleIndex'
 import { createContact } from '../../../../people/peopleOps'
 import { DetachedLeaf } from '../../detachedLeaf'
 import { card, type CardLink, pageHeader } from '../shared'
@@ -53,7 +55,7 @@ export function followPeople(ctx: PeopleContext, redraw: () => void): void {
 }
 
 /** "today", "3d ago", "5w ago", or the date itself when older than a few months. */
-function sinceLabel(iso: string): string {
+export function sinceLabel(iso: string): string {
   if (!iso) return '—'
   const days = daysBetween(iso, today().toString())
   if (days <= 0) return days === 0 ? t('people.today') : formatDateShort(iso)
@@ -66,6 +68,34 @@ function sinceLabel(iso: string): string {
 export function lastContactCell(parent: HTMLElement, iso: string): void {
   const cold = isCold(iso, today().toString())
   parent.createSpan({ cls: `pmc-since${cold ? ' is-cold' : ''}${iso ? '' : ' is-none'}`, text: sinceLabel(iso) })
+}
+
+/** A detail page's title: the name, and "Time to follow up!" with an alarm clock once the timer has run out. */
+export function entryTitle(title: HTMLElement, entry: { name: string } & FollowUpState): void {
+  title.setText(entry.name)
+  if (!entry.followUpDue) return
+  new Chip(title)
+    .setVariant('solid')
+    .setShape('pill')
+    .setStrong()
+    .setLeadingIcon('alarm-clock')
+    .setColor('var(--color-orange)')
+    .setLabel(t('people.followUpDue'))
+    .el.addClass('pmc-follow-up')
+}
+
+/**
+ * A detail page's Details card. Last contact shows what counts, logged or not: a meeting or
+ * a done task can be newer than the property.
+ */
+export function renderDetails(
+  slot: HTMLElement,
+  plugin: PMPlugin,
+  entry: { path: string; fm: Frontmatter; lastContact: string },
+  groups: FieldGroup[]
+): void {
+  const fm = { ...entry.fm, laatste_contact: entry.lastContact }
+  renderFieldGroups(card(slot, t('people.details')), plugin, entry.path, fm, groups)
 }
 
 export function isDecider(contact: ContactEntry): boolean {

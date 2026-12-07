@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { asDate, asList, isCold, normalizePhase, phaseIndex } from './values'
+import { asDate, asList, followUpDate, isCold, nameMatcher, normalizePhase, phaseIndex } from './values'
 
 describe('values', () => {
   it('reads lists and dates', () => {
@@ -25,5 +25,22 @@ describe('values', () => {
     expect(isCold('2026-11-01', '2026-12-05')).toBe(true)
     expect(isCold('2026-11-20', '2026-12-05')).toBe(false)
     expect(isCold('', '2026-12-05')).toBe(false)
+  })
+
+  it('finds a name in a title only as whole words', () => {
+    expect(nameMatcher('Meeting - De Poel - Coördinatie 01')('de poel')).toBe(true)
+    expect(nameMatcher('Koffie met Erik Schrooten')('erik schrooten')).toBe(true)
+    expect(nameMatcher('Overleg Eeklose academie')('eeklo')).toBe(false)
+    expect(nameMatcher('Lunch Janssens')('jan')).toBe(false)
+    expect(nameMatcher('Anything')('')).toBe(false)
+  })
+
+  it('runs a follow-up timer from the last contact, else the first', () => {
+    expect(followUpDate({}, '2026-11-22')).toBeNull()
+    expect(followUpDate({ opvolgen_na: '' }, '2026-11-22')).toBeNull()
+    expect(followUpDate({ opvolgen_na: 14 }, '2026-11-22')).toBe('2026-12-06')
+    expect(followUpDate({ opvolgen_na: '30' }, '2026-11-01')).toBe('2026-12-01')
+    expect(followUpDate({ opvolgen_na: 60, eerste_contact: '2026-11-01' }, '')).toBe('2026-12-31')
+    expect(followUpDate({ opvolgen_na: 60 }, '')).toBe('')
   })
 })

@@ -55,7 +55,8 @@ const FILTERS: { id: ContactFilter; label: MessageKey; test: (c: ContactEntry, n
   {
     id: 'followUp',
     label: 'people.filter.followUp',
-    test: (c, now) => !!c.next?.date && daysBetween(now, c.next.date) <= FOLLOW_UP_DAYS
+    // A run-out follow-up timer counts too.
+    test: (c, now) => c.followUpDue || (!!c.next?.date && daysBetween(now, c.next.date) <= FOLLOW_UP_DAYS)
   },
   { id: 'cold', label: 'people.filter.cold', test: (c, now) => isCold(c.lastContact, now) }
 ]

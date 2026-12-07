@@ -12,7 +12,6 @@ import {
 } from '@dotpm/core'
 import { safeAsync } from '@dotpm/ui'
 import type { ClientEntry, ContactEntry } from '../../../../people/PeopleIndex'
-import { renderFieldGroups } from '../../../../people/fieldControls'
 import { FollowUpModal, LogContactModal, MeetingModal, type PersonTarget } from '../../../../people/PeopleModals'
 import { setField } from '../../../../people/peopleOps'
 import { card, type CardLink } from '../shared'
@@ -20,13 +19,15 @@ import { renderActivity, renderUpcoming } from './activityCards'
 import {
   detailLayout,
   drawAndFollow,
+  entryTitle,
   isDecider,
   kindAndTown,
   type PeopleActions,
   type PeopleContext,
   peopleCardLinks,
   personRow,
-  phaseName
+  phaseName,
+  renderDetails
 } from './common'
 
 /**
@@ -73,7 +74,7 @@ export function renderClientPage(parent: HTMLElement, ctx: PeopleContext, path: 
   drawAndFollow(ctx, body, () => {
     const client = plugin.people.client(path)
     if (!client) return
-    title.setText(client.name)
+    entryTitle(title, client)
     subtitle.setText(kindAndTown(client.fm))
     const people = plugin.people.contactsOf(path)
     const tasks = plugin.people.tasksOf(path)
@@ -87,15 +88,16 @@ export function renderClientPage(parent: HTMLElement, ctx: PeopleContext, path: 
       actions,
       {
         logs: [{ path }, ...people.map((p) => ({ path: p.path, label: p.name }))],
-        // The client's own project tasks are its pipeline checklist; only tasks tied to it by name count here.
-        tasks: tasks.filter((task) => task.clientPaths.includes(path) || task.contactPaths.length > 0),
+        // The client's own project tasks are its pipeline checklist; only tasks tied to it by name
+        // count here. Meetings always do: one in its project, even a subtask, is a meeting with it.
+        tasks: tasks.filter((task) => task.meeting || task.clientPaths.includes(path) || task.contactPaths.length > 0),
         mentions: plugin.people.mentionsOf(path)
       },
       ctx.alive,
       path,
       addMeeting
     )
-    renderFieldGroups(card(detailsSlot, t('people.details')), plugin, path, client.fm, CLIENT_FIELD_GROUPS)
+    renderDetails(detailsSlot, plugin, client, CLIENT_FIELD_GROUPS)
   })
 }
 

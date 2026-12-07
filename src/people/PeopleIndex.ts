@@ -7,9 +7,11 @@ import {
   CLIENT_FLAG,
   CONTACT_FLAG,
   displayName,
+  followUpDate,
   type Frontmatter,
   latestDate,
   nameKey,
+  newestLogDate,
   normalizePhase,
   ORG_FLAG,
   today,
@@ -18,7 +20,17 @@ import {
 import type { VaultIndex } from '#store'
 import { refToPath } from '#store/refs'
 
-export interface ClientEntry {
+/** A follow-up timer's state, on contacts, clients and orgs. */
+export interface FollowUpState {
+  /** When the follow-up timer runs out ('' at once), or null with no timer. */
+  followUp: string | null
+  /** Whether that day has passed: time to follow up. */
+  followUpDue: boolean
+}
+
+const NO_FOLLOW_UP: FollowUpState = { followUp: null, followUpDue: false }
+
+export interface ClientEntry extends FollowUpState {
   path: string
   name: string
   fm: Frontmatter
@@ -30,7 +42,7 @@ export interface ClientEntry {
 }
 
 /** An organisation we know people at but do not sell to: a sub-project of the follow-up project. */
-export interface OrgEntry {
+export interface OrgEntry extends FollowUpState {
   path: string
   name: string
   fm: Frontmatter
@@ -38,7 +50,7 @@ export interface OrgEntry {
   lastContact: string
 }
 
-export interface ContactEntry {
+export interface ContactEntry extends FollowUpState {
   path: string
   name: string
   fm: Frontmatter
@@ -76,6 +88,11 @@ export interface LinkedTask {
   upcoming: boolean
   /** A meeting whose day has come. */
   happened: boolean
+  /**
+   * When it was contact, or '': a meeting on its own day once that has come, never on the
+   * day it was ticked done, which can be weeks later; another task on the day it was done.
+   */
+  touched: string
   assignees: string[]
   clientPaths: string[]
   contactPaths: string[]
@@ -117,6 +134,10 @@ export class PeopleIndex {
   private signature = ''
   private handlers = new Set<() => void>()
   private timer: number | null = null
+  /** The newest logged touch in each client, org and contact note, read from its body. */
+  private logDates = new Map<string, string>()
+  /** Notes whose body has been asked for, so each is read once. */
+  private logReads = new Set<string>()
 
   constructor(
     private app: App,
@@ -132,9 +153,16 @@ export class PeopleIndex {
         if (this.concerns(file)) this.markDirty()
       })
     )
+    plugin.registerEvent(this.app.metadataCache.on('changed', (file, data) => this.logChanged(file, data)))
     plugin.registerEvent(this.app.metadataCache.on('resolved', changed))
     plugin.registerEvent(this.app.metadataCache.on('deleted', changed))
-    plugin.registerEvent(this.app.vault.on('rename', changed))
+    plugin.registerEvent(
+      this.app.vault.on('rename', (_file, oldPath) => {
+        this.logDates.delete(oldPath)
+        this.logReads.delete(oldPath)
+        changed()
+      })
+    )
     plugin.register(this.tasks.onChange(changed))
     plugin.register(() => {
       if (this.timer !== null) window.clearTimeout(this.timer)
@@ -202,6 +230,11 @@ export class PeopleIndex {
   /** Reads the vault again now, and tells the pages when anything they show changed. */
   refresh(): void {
     this.build()
+    this.notify()
+  }
+
+  /** Tells the pages, when anything they show changed since they were last told. */
+  private notify(): void {
     if (!this.handlers.size) return
     const signature = JSON.stringify([
       this.clientList,
@@ -241,8 +274,47 @@ export class PeopleIndex {
     if (this.timer !== null) window.clearTimeout(this.timer)
     this.timer = window.setTimeout(() => {
       this.timer = null
-      this.refresh()
+      // A page drawn since the change has rebuilt already.
+      this.ensure()
+      this.notify()
     }, 150)
+  }
+
+  /**
+   * A client, org or contact note changed: its newest log date is read again. When that moved
+   * and `laatste_contact` still held the old one, the property follows the log, so a log
+   * line taken out takes the last contact back with it. A date set by hand is left alone.
+   */
+  private logChanged(file: TFile, body: string): void {
+    const fm = this.app.metadataCache.getFileCache(file)?.frontmatter
+    if (fm?.[CLIENT_FLAG] !== true && fm?.[ORG_FLAG] !== true && fm?.[CONTACT_FLAG] !== true) return
+    const newest = newestLogDate(body)
+    const before = this.logDates.get(file.path)
+    this.logDates.set(file.path, newest)
+    this.logReads.add(file.path)
+    if (before === undefined || before === newest || asDate(fm.laatste_contact) !== before) return
+    void this.app.fileManager.processFrontMatter(file, (front: Record<string, unknown>) => {
+      if (asDate(front.laatste_contact) === before) front.laatste_contact = newest || null
+    })
+  }
+
+  /** Reads the logs of notes not read yet, and rebuilds once they are in. */
+  private readLogs(paths: string[]): void {
+    for (const path of paths) {
+      if (this.logReads.has(path)) continue
+      this.logReads.add(path)
+      const file = this.app.vault.getFileByPath(path)
+      if (file) void this.readLog(file)
+    }
+  }
+
+  private async readLog(file: TFile): Promise<void> {
+    const body = await this.app.vault.cachedRead(file)
+    // A change seen meanwhile is newer than what was read.
+    if (this.logDates.has(file.path)) return
+    const newest = newestLogDate(body)
+    this.logDates.set(file.path, newest)
+    if (newest) this.markDirty()
   }
 
   private build(): void {
@@ -264,10 +336,11 @@ export class PeopleIndex {
           fm,
           isProject: fm['pm-project'] === true,
           phase,
-          lastContact: ''
+          lastContact: '',
+          ...NO_FOLLOW_UP
         })
       } else if (fm[ORG_FLAG] === true) {
-        orgs.push({ path: file.path, name: name(), fm, lastContact: '' })
+        orgs.push({ path: file.path, name: name(), fm, lastContact: '', ...NO_FOLLOW_UP })
       }
       if (fm[CONTACT_FLAG] === true) contactNotes.push({ path: file.path, name: file.basename, fm })
     }
@@ -303,7 +376,8 @@ export class PeopleIndex {
         orgPath: org?.path ?? null,
         organisation: client?.name ?? org?.name ?? displayName(raw),
         lastContact: asDate(fm.laatste_contact),
-        next: null
+        next: null,
+        ...NO_FOLLOW_UP
       }
     })
     contacts.sort((a, b) => a.name.localeCompare(b.name))
@@ -315,6 +389,8 @@ export class PeopleIndex {
 
     // Tasks: tied by their links, or by living in a client's or org's project.
     const now = today().toString()
+    // The last contact counts only what already happened.
+    const past = (date: string): string => (date && date <= now ? date : '')
     const linked: LinkedTask[] = []
     const completeByProject = new Map<string, Set<string>>()
     for (const ref of this.tasks.allTaskRefs()) {
@@ -339,6 +415,7 @@ export class PeopleIndex {
       const meeting = ref.type === 'meeting'
       const date = meeting ? ref.due : ref.due || ref.start
       const done = !!complete?.has(ref.status) || !!ref.completed
+      const happened = meeting && !!date && date <= now
       linked.push({
         path: ref.path,
         title: ref.title,
@@ -352,7 +429,8 @@ export class PeopleIndex {
         completed: ref.completed,
         meeting,
         upcoming: !done && !(meeting && date && date < now),
-        happened: meeting && !!date && date <= now,
+        happened,
+        touched: meeting ? (happened ? date : '') : done ? past(ref.completed) : '',
         assignees: ref.assignees,
         clientPaths: clientLinks,
         contactPaths: people
@@ -390,15 +468,16 @@ export class PeopleIndex {
     }
     for (const list of mentions.values()) list.sort((a, b) => b.date.localeCompare(a.date))
 
-    // The last contact counts only what already happened.
-    const past = (date: string): string => (date && date <= now ? date : '')
+    // What a note itself says: `laatste_contact`, and the newest line of its contact log.
+    this.readLogs([...contacts, ...clients, ...orgs].map((entry) => entry.path))
+    const logged = (entry: { path: string; fm: Frontmatter }): string =>
+      latestDate([asDate(entry.fm.laatste_contact), past(this.logDates.get(entry.path) ?? '')])
     const mentionDates = (path: string): string[] => (mentions.get(path) ?? []).map((m) => past(m.date))
     for (const contact of contacts) {
       const touches = tasksByContact.get(contact.path) ?? []
       contact.lastContact = latestDate([
-        contact.lastContact,
-        ...touches.filter((task) => task.happened).map((task) => task.date),
-        ...touches.filter((task) => task.done).map((task) => past(task.completed)),
+        logged(contact),
+        ...touches.map((task) => task.touched),
         ...mentionDates(contact.path)
       ])
       // Sorted by date already, undated last.
@@ -406,11 +485,9 @@ export class PeopleIndex {
     }
     for (const client of clients) {
       client.lastContact = latestDate([
-        asDate(client.fm.laatste_contact),
+        logged(client),
         ...(contactsAt.get(client.path) ?? []).map((c) => c.lastContact),
-        ...(tasksAt.get(client.path) ?? [])
-          .filter((task) => task.happened && task.clientPaths.includes(client.path))
-          .map((task) => task.date),
+        ...(tasksAt.get(client.path) ?? []).filter((task) => task.happened).map((task) => task.date),
         ...mentionDates(client.path)
       ])
     }
@@ -420,10 +497,15 @@ export class PeopleIndex {
     // naming it and tasks ticked off are work about it, not contact.
     for (const org of orgs) {
       org.lastContact = latestDate([
-        asDate(org.fm.laatste_contact),
-        ...(contactsAt.get(org.path) ?? []).map((c) => asDate(c.fm.laatste_contact)),
+        logged(org),
+        ...(contactsAt.get(org.path) ?? []).map(logged),
         ...(tasksAt.get(org.path) ?? []).filter((task) => task.happened).map((task) => task.date)
       ])
+    }
+
+    for (const entry of [...contacts, ...clients, ...orgs]) {
+      entry.followUp = followUpDate(entry.fm, entry.lastContact)
+      entry.followUpDue = entry.followUp !== null && entry.followUp < now
     }
 
     this.clientList = clients

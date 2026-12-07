@@ -2,6 +2,7 @@ import { setIcon } from 'obsidian'
 import type PMPlugin from '#main'
 import { formatDateShort, projectProgress, t, today, type ProjectListItem } from '@dotpm/core'
 import type { ScopeSpec, TaskRef } from '#store'
+import type { PeopleActions } from './people/common'
 import { bindOpen, safeAsync } from '@dotpm/ui'
 
 export interface PageActions {
@@ -12,6 +13,10 @@ export interface PageActions {
   newProject: () => void
   /** A task's page in the shell, or its own tab on a middle click. */
   openTask: (path: string, inTab?: boolean) => void
+  /** A contact's, client's or org's page in the shell, or its note in a tab on a middle click. */
+  openContact: PeopleActions['openContact']
+  openClient: PeopleActions['openClient']
+  openOrg: PeopleActions['openOrg']
 }
 
 /** The Back button of a page header. */

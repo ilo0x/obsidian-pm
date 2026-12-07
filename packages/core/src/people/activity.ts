@@ -44,6 +44,11 @@ export function parseLog(body: string): LogEntry[] {
   return entries.sort((a, b) => b.date.localeCompare(a.date))
 }
 
+/** The newest logged touch in a note, or ''. */
+export function newestLogDate(body: string): string {
+  return parseLog(body)[0]?.date ?? ''
+}
+
 /** The body with a line added at the top of the log section, which is made when missing. */
 export function addLogLine(body: string, line: string): string {
   const lines = body.replace(/\s+$/, '').split('\n')

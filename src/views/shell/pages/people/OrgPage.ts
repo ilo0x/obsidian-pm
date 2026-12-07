@@ -1,9 +1,17 @@
 import { ORG_FIELD_GROUPS, t } from '@dotpm/core'
-import { renderFieldGroups } from '../../../../people/fieldControls'
 import { FollowUpModal, LogContactModal, MeetingModal, type PersonTarget } from '../../../../people/PeopleModals'
 import { card } from '../shared'
 import { renderActivity, renderUpcoming } from './activityCards'
-import { detailLayout, drawAndFollow, kindAndTown, type PeopleContext, peopleCardLinks, personRow } from './common'
+import {
+  detailLayout,
+  drawAndFollow,
+  entryTitle,
+  kindAndTown,
+  type PeopleContext,
+  peopleCardLinks,
+  personRow,
+  renderDetails
+} from './common'
 
 /** One org: who we know there, what is coming up and what happened, its details, and its note. */
 export function renderOrgPage(parent: HTMLElement, ctx: PeopleContext, path: string, onBack: () => void): void {
@@ -37,7 +45,7 @@ export function renderOrgPage(parent: HTMLElement, ctx: PeopleContext, path: str
   drawAndFollow(ctx, body, () => {
     const org = plugin.people.org(path)
     if (!org) return
-    title.setText(org.name)
+    entryTitle(title, org)
     subtitle.setText(kindAndTown(org.fm))
     const people = plugin.people.contactsOf(path)
     const linked = plugin.people.tasksOf(path)
@@ -62,6 +70,6 @@ export function renderOrgPage(parent: HTMLElement, ctx: PeopleContext, path: str
       path,
       addMeeting
     )
-    renderFieldGroups(card(detailsSlot, t('people.details')), plugin, path, org.fm, ORG_FIELD_GROUPS)
+    renderDetails(detailsSlot, plugin, org, ORG_FIELD_GROUPS)
   })
 }

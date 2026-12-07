@@ -122,7 +122,9 @@ export function renderPropertyControl(
         onChange: (value) => write(value.trim())
       })
       return
-    case 'select': {
+    case 'select':
+    case 'days': {
+      const days = field.kind === 'days'
       const options = [...(field.options ?? [])]
       // A value written by hand that is not on the list stays pickable, so it is never lost.
       if (text && !options.includes(text)) options.push(text)
@@ -131,10 +133,10 @@ export function renderPropertyControl(
         value: text || null,
         placeholder: t('people.empty'),
         options: [
-          ...options.map((o) => ({ id: o, label: o })),
+          ...options.map((o) => ({ id: o, label: days ? t('people.everyDays', { count: o }) : o })),
           ...(text ? [{ id: '', label: t('common.clear'), icon: 'x' }] : [])
         ],
-        onChange: write
+        onChange: (id) => write(days ? (id ? Number(id) : null) : id)
       })
       return
     }

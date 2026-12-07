@@ -40,6 +40,9 @@ export const RELATIONS = ['Vriend', 'Familie', 'Kennis', 'Ex-collega', 'Zakelijk
 export const NETWORK_STATUSES = ['Nieuw', 'Gecontacteerd', 'In gesprek', 'Actief', 'On hold']
 export const HELPS_WITH = ['Pedagogiek', 'Techniek', 'Financiering', 'Juridisch', 'Marketing', 'Sales', 'Andere']
 export const INTRO_STATUSES = ['Te vragen', 'Gevraagd', 'Beloofd', 'Gebeurd', 'Niet mogelijk']
+/** A contact's follow-up timer: how many days may pass without contact. Stored as a number; unset is no timer. */
+export const FOLLOW_UP_KEY = 'opvolgen_na'
+export const FOLLOW_UP_INTERVALS = ['14', '30', '60']
 
 export type FieldKind =
   /** One line of text. */
@@ -53,6 +56,8 @@ export type FieldKind =
   | 'phone'
   /** One of `options`. */
   | 'select'
+  /** A number of days, one of `options`, stored as a number. */
+  | 'days'
   /** Any of `options`, stored as a list. */
   | 'multi'
   /** The two of us: links to person notes in the people folder, stored as a list. */
@@ -78,6 +83,12 @@ export interface FieldGroup {
   fields: FieldSpec[]
 }
 
+/** Last contact and the follow-up timer: on contacts, clients and orgs alike. */
+const FOLLOW_UP_FIELDS: FieldSpec[] = [
+  { key: 'laatste_contact', label: 'people.field.laatste_contact', kind: 'date' },
+  { key: FOLLOW_UP_KEY, label: 'people.field.opvolgen_na', kind: 'days', options: FOLLOW_UP_INTERVALS }
+]
+
 export const CLIENT_FIELD_GROUPS: FieldGroup[] = [
   {
     heading: 'people.group.client',
@@ -100,7 +111,8 @@ export const CLIENT_FIELD_GROUPS: FieldGroup[] = [
       { key: 'pilot-akkoord', label: 'people.field.pilot-akkoord', kind: 'date' },
       { key: 'verloren_reden', label: 'people.field.verloren_reden', kind: 'text' }
     ]
-  }
+  },
+  { heading: 'people.group.followUp', fields: FOLLOW_UP_FIELDS }
 ]
 
 export const CONTACT_FIELD_GROUPS: FieldGroup[] = [
@@ -136,7 +148,8 @@ export const CONTACT_FIELD_GROUPS: FieldGroup[] = [
     fields: [
       { key: 'opvolging', label: 'people.field.opvolging', kind: 'team' },
       { key: 'via', label: 'people.field.via', kind: 'person' },
-      { key: 'eerste_contact', label: 'people.field.eerste_contact', kind: 'date' }
+      { key: 'eerste_contact', label: 'people.field.eerste_contact', kind: 'date' },
+      ...FOLLOW_UP_FIELDS
     ]
   }
 ]
@@ -181,7 +194,8 @@ export const ORG_FIELD_GROUPS: FieldGroup[] = [
       { key: 'website', label: 'people.field.website', kind: 'url' },
       { key: 'via', label: 'people.field.via', kind: 'person' }
     ]
-  }
+  },
+  { heading: 'people.group.followUp', fields: FOLLOW_UP_FIELDS }
 ]
 
 export const ORG_KEYS = ORG_FIELD_GROUPS.flatMap((group) => group.fields.map((field) => field.key))

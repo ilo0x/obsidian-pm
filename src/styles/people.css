@@ -364,3 +364,9 @@
   width: 16px;
   height: 16px;
 }
+/* A contact, client or org whose follow-up timer ran out: a chip after the name. */
+.pmc-follow-up {
+  margin-left: 12px;
+  vertical-align: middle;
+  letter-spacing: 0;
+}

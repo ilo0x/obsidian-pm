@@ -1,4 +1,4 @@
-import { Component, ItemView, Scope, type ViewStateResult, type WorkspaceLeaf, setIcon } from 'obsidian'
+import { Component, debounce, ItemView, Scope, type ViewStateResult, type WorkspaceLeaf, setIcon } from 'obsidian'
 import type PMPlugin from '#main'
 import { type FilterState, type TableGrouping, type ViewMode, t, today } from '@dotpm/core'
 import { scopeKey, type ScopeSpec } from '#store'
@@ -190,15 +190,12 @@ export class CadenceShellView extends ItemView {
     // watch the index themselves.
     this.register(
       this.plugin.index.onChange(() => {
-        if (this.page === 'home') void this.renderPage()
+        if (this.page === 'home') this.refreshHome()
         else this.renderNav()
       })
     )
-    this.register(
-      this.plugin.store.onProjectChanged(() => {
-        if (this.page === 'home') void this.renderPage()
-      })
-    )
+    this.register(this.plugin.store.onProjectChanged(this.refreshHome))
+    this.register(() => this.refreshHome.cancel())
     this.renderNav()
     return Promise.resolve()
   }
@@ -284,12 +281,28 @@ export class CadenceShellView extends ItemView {
     safeAsync(() => (inTab ? this.plugin.router.openTask({ filePath: path }) : this.go('task', { target: path })))()
   }
 
+  /**
+   * Home again, once per burst: one edit reaches it through the store, the index and the
+   * people index, each a moment apart.
+   */
+  private refreshHome = debounce(
+    () => {
+      if (this.page === 'home') void this.renderPage()
+    },
+    150,
+    true
+  )
+
   private pageActions(): PageActions {
+    const { openContact, openClient, openOrg } = this.peopleActions()
     return {
       open: (spec, inTab) => this.openWork(spec, inTab),
       openOverview: (path, inTab) => this.openOverviewHere(path, inTab),
       newProject: () => openProjectCreate(this.plugin),
-      openTask: this.openTaskPage
+      openTask: this.openTaskPage,
+      openContact,
+      openClient,
+      openOrg
     }
   }
 
@@ -436,9 +449,16 @@ export class CadenceShellView extends ItemView {
     this.renderNav()
 
     switch (this.page) {
-      case 'home':
+      case 'home': {
+        // Follow-ups come from contacts, clients and orgs, which are not tasks. Watched only
+        // while Home shows, so the people index is not rebuilt for a page nobody sees.
+        const component = new Component()
+        this.addChild(component)
+        this.pageComponent = component
+        component.register(this.plugin.people.onChange(this.refreshHome))
         renderHomePage(this.paneEl, this.plugin, this.pageActions())
         break
+      }
       case 'notes': {
         const component = new Component()
         this.addChild(component)

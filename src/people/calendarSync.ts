@@ -8,6 +8,7 @@ import {
   type CalendarEvent,
   eventStamp,
   nameKey,
+  nameMatcher,
   isTerminalStatus,
   parseIcs,
   statusWithRole,
@@ -16,7 +17,7 @@ import {
 } from '@dotpm/core'
 import type { ClientEntry, OrgEntry } from './PeopleIndex'
 import { loadTask } from '#store'
-import { addAttendees, createLinkedTask, followUpBase } from './peopleOps'
+import { addAttendees, createLinkedTask, followUpBase, linkFrom } from './peopleOps'
 
 /** How often the calendar is read while Obsidian is open. */
 const EVERY_MINUTES = 5
@@ -25,6 +26,8 @@ const LOOKBACK_DAYS = 30
 
 interface Linked {
   path: string
+  /** The project it lives in. */
+  project: string | null
   stamp: string
   due: string
   /** In a status its project counts as finished. */
@@ -62,6 +65,8 @@ interface Placement {
 interface Lookups {
   /** Contacts by their email, lower-cased. */
   byEmail: Map<string, string>
+  /** Contacts by the full name a title can name them by. */
+  byName: { path: string; key: string }[]
   /** Clients, then orgs, each with the name keys a title can name them by. */
   named: { path: string; client: boolean; keys: string[] }[]
 }
@@ -199,6 +204,7 @@ export class CalendarPull {
       const statuses = project ? index.statusesOf(project) : []
       linked.set(uid, {
         path: ref.path,
+        project: ref.projectPath,
         stamp: asText(fm?.[CALENDAR_STAMP_KEY]),
         due: ref.due,
         // Done, cancelled, or any status its project counts as finished.
@@ -223,8 +229,7 @@ export class CalendarPull {
         return { project: home, client: contact?.clientPath ?? null, attendees, matched: true }
       }
     }
-    const title = nameKey(event.title)
-    const named = lookups.named.find((entry) => entry.keys.some((key) => title.includes(key)))
+    const named = namedIn(event, lookups)
     if (named) return { project: named.path, client: named.client ? named.path : null, attendees, matched: true }
     const base = followUpBase(this.plugin)
     return base ? { project: base, client: null, attendees, matched: false } : null
@@ -255,9 +260,14 @@ export class CalendarPull {
     const cancelled = event.cancelled ? meeting.cancelled : null
     if (cancelled && task.status !== cancelled) patch.status = cancelled
     // One save takes the task's changes and the calendar's own properties together.
+    // A client the title names becomes `klant`, unless the meeting lives under it already or has one.
+    const named = namedIn(event, lookups)
+    const client = named?.client && named.path !== meeting.project ? named.path : null
     await this.plugin.store.updateTask(project, task.id, patch, (fm) => {
       Object.assign(fm, this.calendarFields(event))
       addAttendees(this.plugin.app, fm, meeting.path, attendeesOf(event, lookups))
+      const link = client && !asText(fm.klant) ? linkFrom(this.plugin.app, client, meeting.path) : null
+      if (link) fm.klant = link
     })
     return true
   }
@@ -266,9 +276,13 @@ export class CalendarPull {
   private lookups(): Lookups {
     const { people, index } = this.plugin
     const byEmail = new Map<string, string>()
+    const byName: Lookups['byName'] = []
     for (const contact of people.contacts()) {
       const email = asText(contact.fm.email).trim().toLowerCase()
       if (email) byEmail.set(email, contact.path)
+      // A full name only: a first name alone names too many people.
+      const key = nameKey(contact.name)
+      if (key.includes(' ')) byName.push({ path: contact.path, key })
     }
     const keysOf = (entry: ClientEntry | OrgEntry): string[] =>
       [entry.name, entry.name.split(' - ').pop() ?? '', asText(entry.fm.officiele_naam)]
@@ -278,7 +292,7 @@ export class CalendarPull {
       ...people.clients().map((entry) => ({ path: entry.path, client: true, keys: keysOf(entry) })),
       ...people.orgs().map((entry) => ({ path: entry.path, client: false, keys: keysOf(entry) }))
     ].filter((entry) => index.projectRef(entry.path))
-    return { byEmail, named }
+    return { byEmail, byName, named }
   }
 
   private calendarFields(event: CalendarEvent): Record<string, unknown> {
@@ -311,7 +325,16 @@ function linkedKey(linked: Map<string, Linked>): string {
     .join('\n')
 }
 
-/** The guests of an event who are contacts. */
+/** The contacts an event is with: its guests by email, then anyone its title names in full. */
 function attendeesOf(event: CalendarEvent, lookups: Lookups): string[] {
-  return event.emails.map((email) => lookups.byEmail.get(email)).filter((p): p is string => !!p)
+  const guests = event.emails.map((email) => lookups.byEmail.get(email)).filter((p): p is string => !!p)
+  const names = nameMatcher(event.title)
+  const named = lookups.byName.filter((c) => names(c.key)).map((c) => c.path)
+  return [...new Set([...guests, ...named])]
+}
+
+/** The client, else the org, an event's title names. */
+function namedIn(event: CalendarEvent, lookups: Lookups): Lookups['named'][number] | undefined {
+  const names = nameMatcher(event.title)
+  return lookups.named.find((entry) => entry.keys.some(names))
 }
