@@ -76,6 +76,8 @@ export interface FieldSpec {
   options?: readonly string[]
   /** Shown beside the label where rows carry icons, as in the task editor. */
   icon?: string
+  /** An `organisation` that takes several: one is written as a value, more as a list. */
+  multiple?: boolean
 }
 
 export interface FieldGroup {
@@ -127,7 +129,7 @@ export const CONTACT_FIELD_GROUPS: FieldGroup[] = [
   {
     heading: 'people.group.work',
     fields: [
-      { key: 'organisatie', label: 'people.field.organisatie', kind: 'organisation' },
+      { key: 'organisatie', label: 'people.field.organisatie', kind: 'organisation', multiple: true },
       { key: 'functie', label: 'people.field.functie', kind: 'select', options: FUNCTIONS },
       { key: 'rol_beslissing', label: 'people.field.rol_beslissing', kind: 'select', options: DECISION_ROLES }
     ]

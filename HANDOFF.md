@@ -11,17 +11,17 @@ dotxpm is a fork of **dotpm** (Table, Gantt, Kanban over Markdown notes), reshap
 ## How it fits together
 - **pnpm workspace:** `@dotpm/core` (model, YAML, scheduler, i18n), `@dotpm/api` (local HTTP/MCP), `@dotpm/ui` (DOM components), `@dotpm/viewer` (HTML export). Plain DOM, no framework.
 - **dotpm data:** `src/store/` has `ProjectStore` and `VaultIndex`; `ScopeSpec` picks what a view shows. Saves keep frontmatter keys dotpm doesn't own.
-- **Shell:** `src/views/shell/CadenceShellView.ts`, pages in `src/views/shell/pages/`. `go(page, { scope, mode, target, filter })` moves and pushes Back. Left click opens in the shell, middle click in a new tab. The Work page hosts dotpm's `ProjectView` on a detached leaf. Styles in `shell.css`/`people.css`, classes `pmc-`, theme variables only.
+- **Shell:** `src/views/shell/CadenceShellView.ts`, pages in `src/views/shell/pages/`. `go(page, { scope, mode, target, filter })` moves and pushes Back. Middle click opens a new tab. Work hosts dotpm's `ProjectView` on a detached leaf. Pages grow, the pane scrolls; hosted views scroll inside. Styles `shell.css`/`people.css`, classes `pmc-`, theme variables.
 - **Project order:** `order` sets a note's place among siblings; unnumbered follow A–Z. Drag: a row's top or bottom quarter drops above or below, the middle inside. `placementOrders` renumbers only when needed.
 - **Work rail:** Projects, Meetings (Work page with `MEETINGS_FILTER`: meetings plus their parents and children), Calendar (month grid; a click opens the editor under it).
 - **Filtered pages:** a `ProjectView` opened with a start filter keeps its own filter and grouping (`startPage`/`pageChanged`), never the scope's.
 - **Opening tasks:** the shell is a `TaskPageHost`, passed to what it hosts and to `openTaskModal`/`openTaskByPath` as `host`. No host: modal or tab per settings.
-- **Task editor:** autosaves after any form change or blur; Enter saves, Shift+Enter is a newline. Only a new task has Create.
+- **Task editor:** autosaves on change or blur; Enter saves, Shift+Enter is a newline.
 - **Status roles:** `StatusConfig.role` (`started`, `done`, `cancelled`, `none`; unset falls back to the default status with that id). Started sets start to today, done sets progress 100, the calendar sets cancelled. Helpers `hasStatusRole`, `statusWithRole`, `VaultIndex.statusesOf`/`paletteOf`.
 - **Task types:** `TASK_TYPE_SPECS` in core says per type: child, span (start and progress), dated, fades when done, on the calendar.
 - **Calendar pull:** `src/people/calendarSync.ts` reads the iCal address in settings every 5 minutes (first pull once the index settles) and on the Meetings page's Sync button. Pull only. Events become meetings keyed by `gcal_id`. Attendees are guests by contact email plus contacts the title names in full; placed by an attendee's client or org, then a client or org the title names (whole words, `nameMatcher`), then the follow-up project. Rewritten only when `gcal_stamp` changes; an event gone from the feed cancels its meeting. Parser: `packages/core/src/people/ics.ts`.
 - **Follow-up timer:** `opvolgen_na` (14, 30 or 60 days) on contacts, clients and orgs; due once last contact plus the days has passed. Then a header badge (`entryTitle`) and a row in Home's Needs attention, which lists tasks, meetings and follow-ups with type icon, top-level project and owners.
-- **Notes page:** daily notes with to-dos carried forward (`src/daily/`), shown as two section-narrowed editors.
+- **Notes page:** daily notes, to-dos carried forward (`src/daily/`), two section-narrowed editors.
 - **People:** rules and field specs in `packages/core/src/people/`; `src/people/PeopleIndex.ts` (lazy), `peopleOps.ts` (writes), `PeopleModals.ts`, `fieldControls.ts`; pages in `src/views/shell/pages/people/`.
 - **Embedded note editors** hide properties (`--metadata-display-editing`) and Pretty Properties buttons.
 - **Strings:** sorted dotted keys; add new ones to `packages/core/src/locales/en.json` only.
@@ -31,7 +31,7 @@ dotxpm is a fork of **dotpm** (Table, Gantt, Kanban over Markdown notes), reshap
 - **People keys are Dutch** so the vault's Bases keep working.
 - **A client is the school's project note** with `pm-client: true` (`fase` 0–6, On hold, Verloren). + Client makes a Sales sub-project from `Templates/Client pipeline`.
 - **An org** is a Netwerk sub-project with `pm-org: true`: an organisation we know people at but don't sell to.
-- **A contact** has `pm-contact: true` and `organisatie:` a link to one client or org, or plain text.
+- **A contact** has `pm-contact: true` and `organisatie:` clients, orgs (links) or text; several are a list. They count at each; the first client, else org, is home (tasks, calendar).
 - **+ Task goes to** the client's or org's project; a plain-text organisation gets an org made first; anyone else a person sub-project under the **Follow-up project** setting (`Netwerk/Netwerk.md`).
 - **Tasks link to people** with `klant`, `aanwezigen`, `contacten`. `assignees` is only ever Ilo or Alexander.
 - **A meeting** is task type `meeting`, under a client, org or Netwerk project, maybe a subtask. Its date is `due`, never `start`; `tijd` and `duur` hold time and length. A meeting that happened doesn't fade; a cancelled one does.

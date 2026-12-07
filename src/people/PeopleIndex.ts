@@ -50,15 +50,27 @@ export interface OrgEntry extends FollowUpState {
   lastContact: string
 }
 
+/** One organisation a contact names: a client, an org, or text that is neither. */
+export interface Place {
+  /** As written in `organisatie`. */
+  raw: string
+  /** The client's or org's note, or null for text. */
+  path: string | null
+  name: string
+  client: boolean
+}
+
 export interface ContactEntry extends FollowUpState {
   path: string
   name: string
   fm: Frontmatter
-  /** The client `organisatie` points to, by link or by name. */
+  /** Every organisation `organisatie` names, in order. They are at each client and org of them. */
+  places: Place[]
+  /** The first client they are at, by link or by name: their home, where their tasks go. */
   clientPath: string | null
-  /** The org `organisatie` points to, when it is not a client. */
+  /** The first org they are at: their home when they are at no client. */
   orgPath: string | null
-  /** The organisation as shown: the client's or org's name, or the text written. */
+  /** The organisations as shown: clients' and orgs' names, or the text written, joined. */
   organisation: string
   /** The newest of: the logged last contact, a meeting they attended, a daily note naming them, a task about them done. */
   lastContact: string
@@ -102,6 +114,11 @@ export interface Mention {
   date: string
   /** The daily note naming the person or client. */
   path: string
+}
+
+/** The clients and orgs a contact is at, each once. */
+export function placePaths(contact: ContactEntry): string[] {
+  return [...new Set(contact.places.flatMap((p) => (p.path ? [p.path] : [])))]
 }
 
 function push<K, V>(map: Map<K, V[]>, key: K, value: V): void {
@@ -364,17 +381,24 @@ export class PeopleIndex {
     }
 
     const contacts: ContactEntry[] = contactNotes.map(({ path, name, fm }) => {
-      const raw = asText(Array.isArray(fm.organisatie) ? fm.organisatie[0] : fm.organisatie)
-      const at = raw ? resolve(raw, path) : null
-      const client = at ? (clientByPath.get(at) ?? null) : null
-      const org = at ? (orgByPath.get(at) ?? null) : null
+      const places = asList(fm.organisatie).map((raw): Place => {
+        const at = resolve(raw, path)
+        const entry = at ? (clientByPath.get(at) ?? orgByPath.get(at)) : undefined
+        return {
+          raw,
+          path: entry?.path ?? null,
+          name: entry?.name ?? displayName(raw),
+          client: !!at && clientByPath.has(at)
+        }
+      })
       return {
         path,
         name,
         fm,
-        clientPath: client?.path ?? null,
-        orgPath: org?.path ?? null,
-        organisation: client?.name ?? org?.name ?? displayName(raw),
+        places,
+        clientPath: places.find((p) => p.client)?.path ?? null,
+        orgPath: places.find((p) => p.path && !p.client)?.path ?? null,
+        organisation: places.map((p) => p.name).join(', '),
         lastContact: asDate(fm.laatste_contact),
         next: null,
         ...NO_FOLLOW_UP
@@ -383,8 +407,7 @@ export class PeopleIndex {
     contacts.sort((a, b) => a.name.localeCompare(b.name))
     const contactsAt = new Map<string, ContactEntry[]>()
     for (const contact of contacts) {
-      const at = contact.clientPath ?? contact.orgPath
-      if (at) push(contactsAt, at, contact)
+      for (const at of placePaths(contact)) push(contactsAt, at, contact)
     }
 
     // Tasks: tied by their links, or by living in a client's or org's project.
@@ -448,8 +471,7 @@ export class PeopleIndex {
       if (home && (clientByPath.has(home) || orgByPath.has(home))) owners.add(home)
       for (const path of task.contactPaths) {
         const contact = contactByPath.get(path)
-        const at = contact?.clientPath ?? contact?.orgPath
-        if (at) owners.add(at)
+        for (const at of contact ? placePaths(contact) : []) owners.add(at)
       }
       for (const path of owners) push(tasksAt, path, task)
     }

@@ -193,20 +193,24 @@ function renderList(
     items: ContactEntry[]
   }
   const groups = new Map<string, Group>()
+  // Someone at several organisations is in each of their groups.
   for (const contact of contacts) {
-    const { clientPath, orgPath, organisation } = contact
-    const key = clientPath ?? orgPath ?? (organisation ? `text:${nameKey(organisation)}` : '')
-    let group = groups.get(key)
-    if (!group) {
-      group = { label: organisation, items: [] }
-      if (clientPath) {
-        group.open = { text: t('people.openClient'), onClick: () => actions.openClient(clientPath) }
-      } else if (orgPath) {
-        group.open = { text: t('people.openOrg'), onClick: () => actions.openOrg(orgPath) }
+    for (const place of contact.places.length ? contact.places : [null]) {
+      const clientPath = place?.client ? place.path : null
+      const orgPath = place && !place.client ? place.path : null
+      const key = place ? (place.path ?? `text:${nameKey(place.name)}`) : ''
+      let group = groups.get(key)
+      if (!group) {
+        group = { label: place?.name ?? '', items: [] }
+        if (clientPath) {
+          group.open = { text: t('people.openClient'), onClick: () => actions.openClient(clientPath) }
+        } else if (orgPath) {
+          group.open = { text: t('people.openOrg'), onClick: () => actions.openOrg(orgPath) }
+        }
+        groups.set(key, group)
       }
-      groups.set(key, group)
+      group.items.push(contact)
     }
-    group.items.push(contact)
   }
   // A group's last contact is its most recent person's.
   const latest = (group: Group): string => (order === 'recent' ? latestDate(group.items.map((c) => c.lastContact)) : '')

@@ -57,6 +57,11 @@ async function editBody(app: App, file: TFile, edit: (body: string) => string): 
   })
 }
 
+/** How `organisatie` is written: one as a value, several as a list, none as empty. */
+export function organisationValue(list: string[]): string | string[] {
+  return list.length > 1 ? list : (list[0] ?? '')
+}
+
 /** Adds a touch to the note's contact log, and moves `laatste_contact` up to it when it is newer. */
 export async function logContact(app: App, path: string, entry: LogEntry): Promise<void> {
   const file = app.vault.getFileByPath(path)
@@ -258,11 +263,14 @@ export async function followUpProject(plugin: PMPlugin, target: FollowUpTarget):
   const base = followUpBase(plugin)
   if (home) return plugin.index.projectRef(home) ? home : base
   if (!contact) return base
-  if (contact.organisation) {
+  const text = contact.places.find((place) => !place.path)
+  if (text) {
     // The index already matched the name against every client and org, so this one is new.
-    const org = await createOrg(plugin, contact.organisation)
+    // It takes the text's place in the list.
+    const org = await createOrg(plugin, text.name)
     const link = linkFrom(plugin.app, org.path, contact.path)
-    if (link) await setField(plugin.app, contact.path, 'organisatie', link)
+    const list = contact.places.map((place) => (place === text && link ? link : place.raw))
+    await setField(plugin.app, contact.path, 'organisatie', organisationValue(list))
     return org.path
   }
   if (!base) return null

@@ -144,12 +144,16 @@
   gap: 8px;
   flex-wrap: wrap;
 }
+/* A page grows with what it shows and the content pane scrolls. Allowed to shrink, a page of
+   cards, which clip what overflows them, would be squeezed to the window and cut rows off. */
 .pmc-page-body {
   padding: 24px 32px 40px;
-  flex: 1;
-  min-height: 0;
+  flex: 1 0 auto;
 }
+/* The hosted views fill the pane exactly and scroll inside themselves. */
 .pmc-content > .pm-root.pmc-page-body {
+  flex: 1 1 0;
+  min-height: 0;
   padding: 0;
   display: flex;
   flex-direction: column;

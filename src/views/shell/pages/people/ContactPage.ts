@@ -8,6 +8,7 @@ import {
   MeetingModal,
   type PersonTarget
 } from '../../../../people/PeopleModals'
+import { placePaths } from '../../../../people/PeopleIndex'
 import { renderActivity, renderUpcoming } from './activityCards'
 import { detailLayout, drawAndFollow, entryTitle, type PeopleContext, renderDetails, roleAndOrg } from './common'
 
@@ -40,12 +41,13 @@ export function renderContactPage(parent: HTMLElement, ctx: PeopleContext, path:
     const contact = plugin.people.contact(path)
     const clientPath = me.clientPath
     const at = contact?.clientPath ?? contact?.orgPath
-    // Everyone at their school or org is offered, with this person already ticked.
-    const colleagues = at ? plugin.people.contactsOf(at) : []
+    // Everyone at their schools and orgs is offered, with this person already ticked.
+    const places = contact ? placePaths(contact) : []
+    const colleagues = [...new Set(places.flatMap((p) => plugin.people.contactsOf(p)))]
     const people: PersonTarget[] = colleagues.length
       ? colleagues.map((c) => ({ path: c.path, label: c.name, clientPath, kind: 'contact' }))
       : [me]
-    const name = (at && contact?.organisation) || me.label
+    const name = contact?.places.find((p) => p.path === at)?.name || me.label
     new MeetingModal(plugin.app, plugin, me, people, [path], name, actions.openTask).open()
   })
   bar.createEl('button', { cls: 'pmc-btn', text: t('people.addToMeeting.button') }).addEventListener('click', () => {

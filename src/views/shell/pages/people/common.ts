@@ -178,19 +178,22 @@ export function roleAndOrg(parent: HTMLElement, contact: ContactEntry, actions: 
   organisationLink(parent, contact, actions)
 }
 
-/** Where someone works: a link to its client or org page when it is one, else the name as written. */
+/** Where someone works: each organisation a link to its client or org page when it is one, else the name as written. */
 export function organisationLink(parent: HTMLElement, contact: ContactEntry, actions: PeopleActions): void {
-  const { clientPath, orgPath } = contact
-  if (clientPath || orgPath) {
-    const link = parent.createEl('a', { cls: 'pmc-person-org', text: contact.organisation })
+  contact.places.forEach((place, i) => {
+    if (i) parent.createSpan({ text: ', ' })
+    const { path } = place
+    if (!path) {
+      parent.createSpan({ text: place.name })
+      return
+    }
+    const link = parent.createEl('a', { cls: 'pmc-person-org', text: place.name })
     link.addEventListener('click', (e) => {
       e.stopPropagation()
-      if (clientPath) actions.openClient(clientPath)
-      else if (orgPath) actions.openOrg(orgPath)
+      if (place.client) actions.openClient(path)
+      else actions.openOrg(path)
     })
-  } else if (contact.organisation) {
-    parent.createSpan({ text: contact.organisation })
-  }
+  })
 }
 
 /** The search in a list page's header, the same one the task views use. */

@@ -22,7 +22,7 @@ import {
 } from '@dotpm/ui'
 import { renderPersonPicker } from '#ui/PersonPicker'
 import { personLink } from '#store'
-import { setField } from './peopleOps'
+import { organisationValue, setField } from './peopleOps'
 
 /** Where a phone number, e-mail or web address leads, and its icon. Null for other kinds or no value. */
 export function reachHref(kind: FieldKind, value: string): { href: string; icon: string } | null {
@@ -85,8 +85,10 @@ export function renderPropertyControl(
     ...noteItems(plugin, plugin.people.orgs(), path, 'building')
   ])
   const contacts = once(() => noteItems(plugin, plugin.people.contacts(), path, 'user'))
+  // A contact's organisations take several; a task's client is one.
+  const kind = field.kind === 'organisation' && field.multiple ? 'organisations' : field.kind
 
-  switch (field.kind) {
+  switch (kind) {
     case 'text':
     case 'url':
     case 'email':
@@ -189,17 +191,20 @@ export function renderPropertyControl(
       })
       return
     }
+    case 'organisations':
     case 'contacts': {
+      // Several, each a link or free text. Organisations: one is written as a value, more as a list.
+      const several = kind === 'organisations'
       const values = asList(raw)
-      const ops = listOps(values, write)
+      const ops = listOps(values, (list) => write(several ? organisationValue(list as string[]) : list))
       renderMultiSelect({
         container: slot,
         search: true,
-        addLabel: t('people.pick.person'),
+        addLabel: several ? t('people.pick.organisation') : t('people.pick.person'),
         placeholder: t('people.search'),
         selected: () => values,
         labelFor: displayName,
-        options: contacts,
+        options: several ? organisations : contacts,
         ...ops,
         create: ops.add,
         createLabel: (name) => t('people.useText', { name })
