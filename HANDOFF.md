@@ -4,7 +4,7 @@
 dotxpm is a fork of **dotpm** (Obsidian project management: Table, Gantt, Kanban over Markdown notes), reshaped to feel like **Cadence**: one tab, a grouped left rail, card pages, in the vault's theme colours (Claude Warm). dotpm's logic is kept. On top sit **People** (clients, orgs, contacts) and meetings pulled from Google Calendar.
 
 ## Repos and locations
-- **Fork (the work):** `/Users/ilo/Core/obsidian-pm`, branch **`cadence-ux`**. `origin` is `ilo0x/obsidian-pm`, `upstream` is `dotpm/obsidian-pm`. `main` is untouched.
+- **Fork (the work):** `/Users/ilo/Core/obsidian-pm`, branch **`cadence-ux`**. `origin` is `ilo0x/obsidian-pm`, `upstream` is `dotpm/obsidian-pm`. `main` has `cadence-ux` merged in (PR #1).
 - **Cadence (reference only):** `/Users/ilo/Core/obsidian-cadence`; its `styles.css` and `docs/screenshots/` are the visual target.
 - **Vault:** `/Users/ilo/Vaults/Kunstlijn`, the user's real vault, shared with Alexander. Plugin folder `.obsidian/plugins/dotxpm/`. The original dotpm (`project-manager`) is still installed; switch it off before enabling dotxpm (same notes, same API port).
 
@@ -36,20 +36,20 @@ dotxpm is a fork of **dotpm** (Obsidian project management: Table, Gantt, Kanban
 - **Meetings made in dotxpm stay there.** Nothing is pushed to Google Calendar. A pulled meeting's date belongs to the calendar.
 - **Last contact is computed** from logs (`## Contactgeschiedenis`), past meetings, done linked tasks and daily-note links. For orgs: logs and meetings only.
 - **One-off jobs on vault data are done directly when asked**, not built as plugin features.
+- **Device settings stay out of data.json** (shared through git): the calendar address and collapsed states live in local storage (`src/deviceSettings.ts`).
 
 ## Next steps
 1. **Test in Obsidian.** Not yet confirmed there: Projects-page drag to reparent, pencil rename and + sub-project; renaming a project that has sub-projects; status roles; Meetings filter and grouping; autosave; the calendar pull and Calendar page; tasks opening from hosted views. Also the detached-leaf editors (undocumented `WorkspaceLeaf` constructor): focus, height, teardown, properties staying hidden.
-2. **Alec meeting:** "Meeting Alec lerarenopleiding" is in Netwerk; the user asked for it under KASK. Moving task files needs Obsidian quit (ask first).
-3. **People, phase 3:** see `build.md` (Home cards, pipeline board, phase checklists, intro chain, polish). `build.md` is temporary; prune what gets built.
-4. **Pipeline wording:** after swapping phases 2 and 3, the template's table (meeting numbers, timing) and the Pilot-akkoord "Wanneer" line no longer fit the order. The user decides the wording; it's copied in `Sales.md` and each client note.
-5. **Task pages:** the Table, Timeline and Board still look like dotpm.
-6. **Home page:** task ticking, week view, recent activity, milestones.
-7. **Phone layout and dark mode:** untested.
-8. **Project edit view and the hosted view's tab menu** still open tabs. Decide whether to fold them into the shell.
-9. **Branding:** README, changelog and author still say dotpm. Keep the license.
+2. **People, phase 3:** see `build.md` (Home cards, pipeline board, phase checklists, intro chain, polish). `build.md` is temporary; prune what gets built.
+3. **Pipeline wording:** after swapping phases 2 and 3, the template's table (meeting numbers, timing) and the Pilot-akkoord "Wanneer" line no longer fit the order. The user decides the wording; it's copied in `Sales.md` and each client note.
+4. **Task pages:** the Table, Timeline and Board still look like dotpm.
+5. **Home page:** task ticking, week view, recent activity, milestones.
+6. **Phone layout and dark mode:** untested.
+7. **Project edit view and the hosted view's tab menu** still open tabs. Decide whether to fold them into the shell.
+8. **Branding:** README, changelog and author still say dotpm. Keep the license.
 
 ## Status
-- **Passing:** type check, lint, format, build. 817 tests pass.
+- **Passing:** type check, lint, format, build. 822 tests pass.
 - **Known test failure:** `packages/ui/src/views/snapshot.test.ts` (date format), also on a clean checkout.
 - **Untested in Obsidian:** see Next steps 1.
 

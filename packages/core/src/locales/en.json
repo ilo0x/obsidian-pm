@@ -706,7 +706,7 @@
   "settings.autoArchiveDays.name": "Auto-archive completed tasks",
   "settings.autoSchedule.desc": "Adjust dependent task dates when a task changes.",
   "settings.autoSchedule.name": "Auto-schedule",
-  "settings.calendarIcsUrl.desc": "The calendar's secret address in iCal format, from its settings in Google Calendar under Integrate calendar. Its events become meetings every few minutes. Nothing is written back.",
+  "settings.calendarIcsUrl.desc": "The calendar's secret address in iCal format, from its settings in Google Calendar under Integrate calendar. Its events become meetings every few minutes. Nothing is written back. Kept on this device only, never in the vault.",
   "settings.calendarIcsUrl.name": "Calendar to pull meetings from",
   "settings.changeCount.one": "{count} change",
   "settings.changeCount.other": "{count} changes",

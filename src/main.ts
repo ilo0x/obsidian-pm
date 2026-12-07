@@ -37,6 +37,7 @@ import { tokenMatches } from '@dotpm/api'
 import { safeAsync } from '@dotpm/ui'
 import { around } from 'monkey-around'
 import { installObsidianPlatform } from './platform'
+import { readDeviceSettings, writeDeviceSettings } from './deviceSettings'
 import { PMSettingTab } from './settings'
 import { ProjectView, PM_PROJECT_VIEW_TYPE } from './views/ProjectView'
 import { ProjectOverviewView, PM_PROJECT_OVERVIEW_VIEW_TYPE } from './views/ProjectOverviewView'
@@ -471,7 +472,8 @@ export default class PMPlugin extends Plugin {
     if (!this.settings.collapsedProjects) this.settings.collapsedProjects = []
     if (!this.settings.excludedFolders) this.settings.excludedFolders = []
 
-    let migrated = false
+    // Device settings move out of data.json the first time a save follows.
+    let migrated = readDeviceSettings(this.app, this.settings, saved)
     // Filters were keyed by project path before a view could cover several projects.
     for (const key of Object.keys(this.settings.projectFilters)) {
       if (key.includes(':')) continue
@@ -713,7 +715,7 @@ export default class PMPlugin extends Plugin {
   }
 
   async saveSettings(): Promise<void> {
-    await this.saveData(this.settings)
+    await this.saveData(writeDeviceSettings(this.app, this.settings))
   }
 
   showNotice(msg: string, duration = 3000): void {
